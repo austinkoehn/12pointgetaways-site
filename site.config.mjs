@@ -15,7 +15,7 @@ export const site = {
 };
 
 // The six homes on the site, in the order shown. Anything not listed here stays off the site.
-// petFee = pet fee in dollars per pet per stay, shown next to Book now; 0 means no pets. Set by Austin (Nov 24).
+// petFee = pet fee in dollars per pet per stay, shown next to Book now and in house rules; added by hand after booking; 0 means no pets. Set by Austin (Nov 24).
 // intro = the first paragraph on the page: a short, factual answer written for Google and AI assistants.
 export const homes = [
   {
