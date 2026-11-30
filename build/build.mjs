@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { site, homes, guides, amenityLabels, highlightOrder, stayTypes, listingLinks as configListingLinks, manualRatings } from '../site.config.mjs';
 import { fetchProperties, fetchReviews } from './hostfully.mjs';
 import { combineRatings, tenPointScales, manualRating, formatAsOf, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, RATING_SOURCES } from '../lib/ratings.mjs';
+import { petRuleText, petNoteHtml } from '../lib/pets.mjs';
 import { EMAIL_CONSENT_TEXT, SMS_CONSENT_TEXT, CONSENT_LINKS, MESSAGES } from '../lib/signup-consent.mjs';
 import { parseLegal } from '../lib/legal-md.mjs';
 
@@ -381,7 +382,7 @@ ${h.amenityCount > h.namedAmenities.length ? `<p class="muted">Plus ${h.amenityC
 <section><h2>Location</h2><p>${esc(h.area)}, ${esc(h.address.city || site.city)}, ${esc(h.address.state || site.region)}. ${esc(h.neighbourhood)}</p>
 ${guideLinks.length ? `<p>${guideLinks.map((g) => `<a href="/guides/${g.slug}/">Guide: staying near ${esc(g.place)}</a>`).join(' · ')}</p>` : ''}</section>
 <section><h2>Things to know</h2><div class="grid know">
-<div><h3>House rules</h3><p class="muted">Check-in after ${hour(h.checkIn)}<br>Checkout by ${hour(h.checkOut)}${h.minStay > 1 ? `<br>${h.minStay}-night minimum` : ''}<br>No smoking or parties${h.pets ? '<br>Pets allowed (fee applies)' : ''}</p></div>
+<div><h3>House rules</h3><p class="muted">Check-in after ${hour(h.checkIn)}<br>Checkout by ${hour(h.checkOut)}${h.minStay > 1 ? `<br>${h.minStay}-night minimum` : ''}<br>No smoking or parties<br>${petRuleText(h)}</p></div>
 <div><h3>Booking</h3><p class="muted">Quick ID check and rental agreement by email after you book.<br>${esc(site.cancellation)}</p></div>
 </div></section>
 <section><h2>Questions about ${esc(h.name)}</h2>${faq.map((f) => `<h3>${esc(f.q)}</h3><p class="muted">${esc(f.a)}</p>`).join('')}</section>
@@ -393,6 +394,7 @@ ${h.photos.length > 5 ? `<section id="photos"><h2>All photos</h2><div class="all
 ${h.rating ? `<p class="book-rating small">${ratingCardLine(h)}</p>` : ''}
 <p class="muted small">Pick your dates and guests to see the full price, including fees and taxes.</p>
 ${bookingWidget(h)}
+${petNoteHtml(h)}
 <p class="muted small center">Secure checkout by Stripe. <a href="${esc(h.bookUrl)}" rel="nofollow">Trouble with dates? Use our booking page.</a></p>
 </aside>
 </div>
