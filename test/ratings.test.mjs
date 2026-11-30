@@ -1,7 +1,8 @@
 // Tests for the combined rating math (lib/ratings.mjs). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { combineRatings, bookingTenPoint, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, sourceKey } from '../lib/ratings.mjs';
+import { combineRatings, bookingTenPoint, tenPoint, tenPointScales, manualRating, formatAsOf, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, sourceKey } from '../lib/ratings.mjs';
+import { homes, manualRatings, listingLinks as configListingLinks } from '../site.config.mjs';
 
 const rep = (source, rating, n = 1) => Array.from({ length: n }, () => ({ source, rating }));
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
@@ -147,4 +148,90 @@ test('fake sample ratings only on request, and never in production', () => {
   assert.equal(sampleRatingsAllowed({ SHOW_SAMPLE_RATINGS: '1', CONTEXT: 'deploy-preview' }), true);
   assert.equal(sampleRatingsAllowed({ SHOW_SAMPLE_RATINGS: '1', CONTEXT: 'production' }), false);
   assert.equal(sampleRatingsAllowed(undefined), false);
+});
+
+// ---- Vrbo now scores out of 10, handled like Booking.com ----
+
+test('Vrbo out of 10 is halved like Booking.com, including its low scores', () => {
+  // Vrbo 10 and 8 (/10) -> 5 and 4; with any Vrbo score above 5, a Vrbo 4 is 4/10 -> 2
+  const r = combineRatings([...rep('AIRBNB', 5), ...rep('VRBO', 10), ...rep('VRBO', 8), ...rep('VRBO', 4)]);
+  close(r.average, (5 + 5 + 4 + 2) / 4);
+  assert.deepEqual(r.sources, { AIRBNB: 1, VRBO: 3 });
+});
+
+test('Vrbo scale is decided across all homes, and never halved twice', () => {
+  const all = [...rep('VRBO', 9), ...rep('VRBO', 5), ...rep('BOOKING_DOT_COM', 4)];
+  assert.equal(tenPoint(all, 'VRBO'), true);
+  assert.deepEqual(tenPointScales(all), { BOOKING_DOT_COM: false, VRBO: true });
+  assert.deepEqual(tenPointScales(rep('AIRBNB', 5)), {});
+  // this home's only Vrbo score is 5, read as 5/10 because another home's Vrbo scores are /10
+  close(combineRatings([...rep('VRBO', 5), ...rep('AIRBNB', 5)], { tenScale: tenPointScales(all) }).average, (2.5 + 5) / 2);
+  // if Hostfully already converted Vrbo to /5, nothing is halved
+  const five = combineRatings([...rep('VRBO', 5, 3), ...rep('VRBO', 4)], { tenScale: { VRBO: false } });
+  close(five.average, 19 / 4);
+  assert.ok(five.warnings.some((w) => /Vrbo ratings all 5 or under/.test(w)));
+});
+
+test('the old bookingTenScale option still works', () => {
+  close(combineRatings(rep('BOOKING_DOT_COM', 5), { bookingTenScale: true }).average, 2.5);
+  assert.equal(bookingTenPoint(rep('BOOKING_DOT_COM', 8)), true);
+});
+
+// ---- hand-entered ratings (manualRatings in site.config.mjs) ----
+
+test('manual rating: valid entry is used as is, with its as-of month', () => {
+  const { rating, warnings } = manualRating({ count: 99, average: 4.98, asOf: '2026-11-30', sources: ['AIRBNB', 'VRBO', 'BOOKING_DOT_COM'] });
+  assert.deepEqual(warnings, []);
+  assert.equal(rating.count, 99);
+  assert.equal(formatAverage(rating.average), '4.98');
+  assert.equal(formatCount(rating.count), '99 reviews');
+  assert.deepEqual(Object.keys(rating.sources), ['AIRBNB', 'VRBO', 'BOOKING_DOT_COM']);
+  assert.equal(rating.manual, true);
+  assert.equal(formatAsOf(rating.asOf), 'Nov 2026');
+  assert.equal(formatAsOf(rating.asOf, 'long'), 'November 2026');
+  assert.equal(formatAverage(manualRating({ count: 8, average: 5, asOf: '2026-11-30', sources: ['AIRBNB'] }).rating.average), '5.00');
+});
+
+test('manual rating: bad entries hide the rating with a warning instead of showing a wrong number', () => {
+  const ok = { count: 10, average: 4.9, asOf: '2026-11-30', sources: ['AIRBNB'] };
+  assert.deepEqual(manualRating(undefined), { rating: null, warnings: [] });
+  for (const bad of [{ average: 9.8 }, { average: 0 }, { average: 'x' }, { count: 0 }, { count: 2.5 }, { asOf: 'Nov 2026' }, { asOf: '2026-13-45' }, { sources: [] }, { sources: ['TRIPADVISOR'] }]) {
+    const out = manualRating({ ...ok, ...bad });
+    assert.equal(out.rating, null, JSON.stringify(bad));
+    assert.ok(out.warnings.length, JSON.stringify(bad));
+  }
+});
+
+test('site.config manual ratings: every entry is valid, matches a home, and has the Nov 30 2026 numbers', () => {
+  const slugs = homes.map((h) => h.slug);
+  for (const [slug, entry] of Object.entries(manualRatings)) {
+    assert.ok(slugs.includes(slug), `${slug} is not a home`);
+    assert.deepEqual(manualRating(entry).warnings, [], slug);
+  }
+  const shown = Object.fromEntries(Object.entries(manualRatings).map(([s, e]) => [s, `${formatCount(e.count)}, ${formatAverage(e.average)}`]));
+  assert.deepEqual(shown, {
+    'stratford-4br-hot-tub-pool-table': '99 reviews, 4.98',
+    'sunset-at-65th-whole-house': '27 reviews, 4.95',
+    'sunset-at-65th-unit-a': '6 reviews, 4.83',
+    'sunset-at-65th-unit-b': '8 reviews, 5.00',
+    'cozy-nest-3br-theater-gaming': '7 reviews, 4.86',
+    'the-arches-2br-western-ave': '308 reviews, 4.97',
+  });
+});
+
+test('site.config listing links: all pass the link check, and no Vrbo link for Unit A, Unit B or Cozy Nest', () => {
+  const keys = {};
+  for (const [slug, cfg] of Object.entries(configListingLinks)) {
+    const { links, warnings } = listingLinks({}, cfg);
+    assert.deepEqual(warnings, [], slug);
+    keys[slug] = links.map((l) => l.key).join(',');
+  }
+  assert.deepEqual(keys, {
+    'sunset-at-65th-whole-house': 'airbnb,vrbo,bookingCom',
+    'stratford-4br-hot-tub-pool-table': 'airbnb,vrbo,bookingCom',
+    'sunset-at-65th-unit-a': 'airbnb',
+    'cozy-nest-3br-theater-gaming': 'airbnb,bookingCom',
+    'the-arches-2br-western-ave': 'airbnb,vrbo,bookingCom',
+    'sunset-at-65th-unit-b': 'airbnb',
+  });
 });
