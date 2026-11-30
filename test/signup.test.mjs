@@ -138,8 +138,16 @@ describe('request handling (no database)', () => {
     const html = await readFile(new URL('dist/index.html', root), 'utf8').catch(() => null);
     if (!html) return; // run `npm run build` first to include this check
     const esc = (t) => t.replace(/&/g, '&amp;');
-    assert.ok(html.includes(esc(EMAIL_CONSENT_TEXT)));
-    assert.ok(html.includes(esc(SMS_CONSENT_TEXT)));
+    // The visible words next to each box are exactly the stored string; only link tags are added around
+    // "Terms (...)" -> /terms and "Privacy Policy (...)" -> /privacy.
+    const label = (name) => html.match(new RegExp(`name="${name}" value="yes"><span>([\\s\\S]*?)</span></label>`))[1];
+    const visible = (h) => h.replace(/<[^>]+>/g, '');
+    assert.equal(visible(label('email_consent')), esc(EMAIL_CONSENT_TEXT));
+    assert.equal(visible(label('sms_consent')), esc(SMS_CONSENT_TEXT));
+    assert.match(label('sms_consent'), /<a href="\/terms"[^>]*>Terms \(12pointgetaways\.com\/terms\)<\/a>/);
+    assert.match(label('sms_consent'), /<a href="\/privacy"[^>]*>Privacy Policy \(12pointgetaways\.com\/privacy\)<\/a>/);
+    assert.match(label('email_consent'), /<a href="\/privacy"[^>]*>Privacy Policy \(12pointgetaways\.com\/privacy\)<\/a>/);
+    assert.match(html, /<label class="su-check"><input type="checkbox" name="sms_consent" value="yes">/); // separate box, unticked
     assert.match(html, /<form class="signup-form" method="post" action="\/api\/signup"/);
     assert.doesNotMatch(html, /type="checkbox"[^>]*checked/);
     const cfg = await readFile(new URL('site.config.mjs', root), 'utf8');

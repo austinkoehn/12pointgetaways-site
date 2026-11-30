@@ -6,12 +6,17 @@ GoHighLevel is not used for guests (Austin's decision, Nov 14, 2026).
 ## What it does
 
 1. A guest enters an email (required), optionally a mobile number, and ticks one or both boxes:
-   - **Email consent:** "Email me deals and open dates from 12 Point Getaways, a couple of emails a month. Unsubscribe anytime."
-   - **Text consent:** "Text me too. I agree to get recurring marketing texts from 12 Point Getaways about deals and open dates at the mobile number above. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of booking."
+   - **Email consent:** "Email me deals and open dates from 12 Point Getaways, a couple of emails a month. Unsubscribe anytime. See our Privacy Policy (12pointgetaways.com/privacy)."
+   - **Text consent:** "Text me deals too. I agree to receive recurring automated marketing texts from 12 Point Getaways about deals and open dates at the mobile number above. Consent is not a condition of any purchase or booking. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. See our Terms (12pointgetaways.com/terms) and Privacy Policy (12pointgetaways.com/privacy)."
 
-   Both boxes start unticked. At least one must be ticked. Ticking the text box needs a mobile number.
-   The wording lives in one place, `lib/signup-consent.mjs`; the page shows it and the database stores the same string.
-   There is no privacy page on the site yet, so the text consent doesn't link one. Add a link when a privacy page exists.
+   Both boxes start unticked, and the text box is its own separate box. At least one must be ticked. Ticking the text box needs a mobile number.
+   The wording lives in one place, `lib/signup-consent.mjs` (exact text from Harvey's DEV HANDOFF, Nov 30, 2026); the page shows it and
+   the database stores the same plain-text string in `email_consent_text` / `sms_consent_text`.
+   On the page, "Terms (12pointgetaways.com/terms)" links to `/terms` and "Privacy Policy (12pointgetaways.com/privacy)" links to `/privacy`
+   (new tab, so a half-filled form isn't lost). Only the link tags are added; the visible words are identical to the stored string
+   (`CONSENT_LINKS` in `lib/signup-consent.mjs`, `consentHtml()` in `build/build.mjs`). If you change a phrase, keep it in both places;
+   `npm test` fails if the visible text and the stored string drift apart. Signups saved before this change keep the older wording they were
+   shown, which is the point of storing it. The pages themselves: [legal-pages.md](legal-pages.md).
 2. The form posts to `/api/signup` (`netlify/functions/signup.mjs`, a Netlify Function).
    - With JavaScript the page stays put and shows the result under the button (green for success, red for errors).
      The message area has a fixed height, so nothing moves.
@@ -124,7 +129,7 @@ Any one of these, fastest first:
 
 `npm test` runs `test/signup.test.mjs`. Without a database it checks POST only, the 16 KB cap, the off switch, the honeypot, the rate limit,
 validation, the no-JS page, phone and email normalizing, that the function calls nothing but the database, and that the built footer shows the
-same consent text the function stores (run `npm run build` first).
+same consent text the function stores, with the Terms and Privacy Policy links (run `npm run build` first).
 
 With a throwaway **local** Postgres it also applies the migration and runs the function against it as `guest_signup_writer`:
 

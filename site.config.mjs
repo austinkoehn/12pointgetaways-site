@@ -6,9 +6,9 @@ export const site = {
   domain: 'https://12pointgetaways.com',
   city: 'Oklahoma City',
   region: 'OK',
-  // Shown in the footer and in schema.org data. Fill in before launch.
-  phone: '',
-  email: '',
+  // Shown in the footer and in schema.org data.
+  phone: '(405) 730-5762',
+  email: 'team@12pointgetaways.com',
   googleBusinessProfileUrl: '', // the management company's GBP link
   sameAs: [], // Airbnb / Vrbo / Instagram profile URLs
   cancellation: 'Full refund if you cancel 14 or more days before check-in. 50% refund inside 14 days.',
