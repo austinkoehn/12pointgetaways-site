@@ -7,7 +7,6 @@ path: /privacy
 
 Effective date: November 30, 2026
 Last updated: November 30, 2026
-> DRAFT for review. Not yet legal advice or a final policy. Items in [BRACKETS] must be confirmed or filled in before this page goes live at [12pointgetaways.com/privacy](https://12pointgetaways.com/privacy).
 
 ## 1. Who we are
 
@@ -36,16 +35,16 @@ If you book through Airbnb, Booking.com, or another channel, that company sends 
 ### Information from devices at our homes
 
 Our homes use a few devices for safety, security, and to protect the home and neighbors:
-- **Exterior cameras (video only).** Each home has Ring security cameras outside, at every exterior entry and exit point (doors and other ways in and out of the home). They record **video only, 24 hours a day** (continuously, not just when motion is detected). **Audio recording is turned off** on every camera, so they do not record voices or conversations. They can capture images of anyone who comes and goes at those entry and exit points. Our team may sometimes use a camera's two-way talk feature to speak live with someone at a door. When we do, you are talking with us, and the conversation is not recorded. [CONFIRM: a two-way talk session is not saved with the video clip.] There are **no cameras inside any home**, and no camera is aimed through a window or into any indoor space. **Some exterior cameras can see the hot tub area from a distance; we disclose this in the listing and at the home.** We tell guests about these cameras in each home's listing and in the house rules before arrival. Recordings are used only for safety, security, protecting the home, and enforcing the rental agreement and house rules. Only authorized members of the 12 Point Getaways team can view them.
+- **Exterior cameras (video only).** Each home has Ring security cameras outside, at every exterior entry and exit point (doors and other ways in and out of the home). They record **video only, 24 hours a day** (continuously, not just when motion is detected). **Audio recording is turned off** on every camera, so they do not record voices or conversations. They can capture images of anyone who comes and goes at those entry and exit points. Our team may sometimes use a camera's two-way talk feature to speak live with someone at a door. When we do, you are talking with us. Because audio recording is off, these conversations are not recorded. There are **no cameras inside any home**, and no camera is aimed through a window or into any indoor space. **Some exterior cameras can see the hot tub area from a distance; we disclose this in the listing and at the home.** We tell guests about these cameras in each home's listing and in the house rules before arrival. Recordings are used only for safety, security, protecting the home, and enforcing the rental agreement and house rules. Only authorized 12 Point Getaways team members can view them.
 - **Noise and smoke sensors** (Minut) inside the homes. We use them for noise-level (decibel) readings and for smoke detection, including detecting cigarette and marijuana smoke. **They do not record or store audio or conversations.**
 - **Smart locks** (Schlage) that log when a door is locked or unlocked and which access code was used.
 
 ### Information collected automatically on our Site
 
-- **Basic technical data.** Like most websites, our hosting provider (Netlify) receives your IP address, browser type, and the page you visited when you load the Site. Our sign-up form also records the page you signed up from and your browser's "user agent" string. [MUST FIX before publishing: website analytics IS turned on, but which tool is not yet known. Name the analytics tool and what it collects here.]
+- **Basic technical data.** Like most websites, our hosting provider (Netlify) receives your IP address, browser type, and the page you visited when you load the Site. Our sign-up form also records the page you signed up from and your browser's "user agent" string.
 - **Fonts.** Our pages load fonts from Google Fonts, so Google receives your IP address and browser details when you visit.
 - **Booking widget.** Pages for each home use Hostfully's booking widget to show prices and availability. The widget may set a cookie to remember the dates and guests you searched and may pass along the page that referred you. Hostfully's checkout at book.12pointgetaways.com may use its own cookies.
-- **What we don't use.** As of the date above, the Site does not use advertising pixels, ad-targeting cookies, or third-party analytics tags. If that changes, we will update this policy first. [MUST FIX before publishing: this line is now wrong, because website analytics is turned on. Rewrite it once the analytics tool is known.]
+- **Website analytics.** We use basic analytics from our website host and booking platform to understand how many people visit the Site and which pages they view. The Site does not use advertising pixels or ad-targeting cookies. If that changes, we will update this policy first.
 
 ## 3. How we use information
 
@@ -73,7 +72,7 @@ We do not sell your personal information, and we do not use it for targeted adve
 - **Carriers** are not liable for delayed or undelivered messages.
 - **Our texting provider.** We send texts through Twilio.
 - **Quiet hours.** We send marketing texts only between 8 a.m. and 8 p.m. in your local time.
-Booking-related texts (for example, check-in instructions or a door code) are separate from the marketing program and are sent because you booked a stay. We send booking and door-code messages by text message, email, or through the booking platform's app.
+Booking-related texts (for example, check-in instructions or a door code) are separate from the marketing program and are sent because you booked a stay. We send them by text, by email, or through the booking platform's app.
 
 **We do not share your mobile number or text messaging opt-in data.** We will not sell, rent, or share your mobile phone number, your text messaging opt-in, or your consent with third parties or affiliates for their marketing or promotional purposes. All the categories of sharing described in Section 5 exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties, except the service providers that deliver our text messages (such as Twilio) or provide customer support to us, and only so they can do that work for us.
 
@@ -92,8 +91,7 @@ We share information only as described here.
   - Tax calculation and filing: Avalara
   - Property devices: Ring (cameras), Minut (sensors), Schlage (locks)
   - Cleaning, maintenance, and on-site staff, who get only what they need for your stay (for example, dates and guest count)
-  - Insurance: Proper Insurance
-  - [OTHER PROVIDERS, e.g., accountant]
+  - Professional advisers and insurers, such as our accountant, lawyers, and insurance company, when needed
 - **Property owners.** We manage some homes for their owners. We may share booking details, stay dates, guest count, and incident or damage reports with the owner of the home you stay in. We do not share your mobile number or text opt-in with them for marketing.
 - **Booking platforms.** If you booked through Airbnb, Booking.com, or another channel, we exchange information with that platform to manage your booking, reviews, and any claims.
 - **Legal and safety.** We may share information if the law requires it, to respond to valid legal process, to collect amounts owed, to make or defend legal claims, or to protect the safety of any person or property.

@@ -28,11 +28,12 @@ test('renderer: headings, nested lists, bold, links, draft note, highlighted bra
   assert.equal(inline('a <b> & "c"'), 'a &lt;b&gt; &amp; &quot;c&quot;');
 });
 
-test('legal sources: effective date, draft note, no arbitration paragraph, Austin\'s pet wording', async () => {
+test('legal sources: effective date, final (no draft note, no open brackets), no arbitration paragraph, Austin\'s pet wording', async () => {
   for (const f of ['privacy.md', 'terms.md']) {
     const md = await read('content/legal/' + f);
     assert.match(md, /Effective date: November 30, 2026/);
-    assert.match(md, /^> DRAFT for review\./m);
+    assert.doesNotMatch(md, /DRAFT for review/);
+    assert.deepEqual(parseLegal(md).openBrackets, [], f + ' still has open brackets');
     assert.doesNotMatch(md, /arbitrat/i);
     assert.doesNotMatch(md, /truvi/i);
   }
@@ -48,7 +49,7 @@ test('built site: /privacy and /terms pages, footer links on every page, sitemap
   assert.match(priv, /<h1 class="ptitle">Privacy Policy<\/h1>/);
   assert.match(terms, /<h1 class="ptitle">Terms and Conditions<\/h1>/);
   for (const h of [priv, terms]) {
-    assert.match(h, /class="draft-note"/);
+    assert.doesNotMatch(h, /class="draft-note"|<mark class="tbd/);
     assert.match(h, /<link rel="canonical" href="https:\/\/12pointgetaways\.com\/(privacy|terms)">/);
   }
   const pages = [];

@@ -7,7 +7,6 @@ path: /terms
 
 Effective date: November 30, 2026
 Last updated: November 30, 2026
-> DRAFT for review. Not yet legal advice or final terms. Items in [BRACKETS] must be confirmed or filled in before this page goes live at [12pointgetaways.com/terms](https://12pointgetaways.com/terms).
 
 ## 1. About these terms
 
@@ -44,7 +43,7 @@ We try to keep prices and availability accurate, but they come from our booking 
 - **Maximum:** 4 pets per booking.
 - **No pets:** Sunset at 65th, Unit B does not allow pets.
 - **Tell us how many when you book.** Let us know the number of pets when you book, and we'll add the pet fee after booking.
-- **Service animals:** Service animals are welcome at all of our homes, including Unit B, and are not charged a pet fee and do not count toward the pet limit. Guests are responsible for any damage a service animal causes. [COUNSEL TO CONFIRM wording, and how emotional support animals are handled.]
+- **Service animals:** Service animals are welcome at all of our homes, including Unit B, and are not charged a pet fee and do not count toward the pet limit. Guests are responsible for any damage a service animal causes.
 - The rental agreement, house rules, and the price shown at checkout control if they differ from this section.
 
 ## 7. Text messaging terms
