@@ -3,8 +3,10 @@
 import { mkdir, writeFile, readFile, rm, cp } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { site, homes, guides, amenityLabels, highlightOrder, stayTypes } from '../site.config.mjs';
-import { fetchProperties } from './hostfully.mjs';
+import { site, homes, guides, amenityLabels, highlightOrder, stayTypes, listingLinks as configListingLinks } from '../site.config.mjs';
+import { fetchProperties, fetchReviews } from './hostfully.mjs';
+import { combineRatings, bookingTenPoint, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, RATING_SOURCES } from '../lib/ratings.mjs';
+import { EMAIL_CONSENT_TEXT, SMS_CONSENT_TEXT, MESSAGES } from '../lib/signup-consent.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
@@ -171,6 +173,53 @@ function petNote(h) {
 const specs = (h) => [plural(h.bedrooms, 'bedroom'), plural(h.beds, 'bed'), plural(h.bathrooms, 'bath'), `sleeps ${h.guests}`].join(' · ');
 const altFor = (h, p, i) => p.alt || `${h.name}, photo ${i + 1}`;
 
+// ---------- footer signup ----------
+// Posts to the signup function (netlify/functions/signup.mjs), which saves to the guest list in Supabase.
+// Works without JS (plain form post, the function answers with a small page). With JS it stays on the page.
+// See docs/signup.md.
+function signupBox(path) {
+  return `<div class="signup">
+<h2>Get direct-booking deals</h2>
+<p>Open dates and returning-guest rates, a couple of emails a month.</p>
+<form class="signup-form" method="post" action="/api/signup" novalidate>
+<input type="hidden" name="source" value="${esc(path)}">
+<div class="su-hp" aria-hidden="true"><label for="su-website">Leave this empty</label><input id="su-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+<label class="sr" for="su-email">Email address</label>
+<input id="su-email" name="email" type="email" required placeholder="you@email.com" autocomplete="email" maxlength="254">
+<label class="sr" for="su-phone">Mobile phone, optional, for texts</label>
+<input id="su-phone" name="phone" type="tel" placeholder="Mobile (optional, for texts)" autocomplete="tel" inputmode="tel" maxlength="20">
+<label class="su-check"><input type="checkbox" name="email_consent" value="yes"><span>${esc(EMAIL_CONSENT_TEXT)}</span></label>
+<label class="su-check"><input type="checkbox" name="sms_consent" value="yes"><span>${esc(SMS_CONSENT_TEXT)}</span></label>
+<button class="btn btn-dark su-btn" type="submit">Sign up</button>
+<p class="signup-msg" role="status" aria-live="polite"></p>
+</form>
+</div>
+<script>
+(function () {
+  var form = document.querySelector('.signup-form');
+  if (!form || !window.fetch) return;
+  var msg = form.querySelector('.signup-msg'), btn = form.querySelector('.su-btn'), busy = false;
+  var M = ${JSON.stringify({ ok: MESSAGES.ok, error: MESSAGES.error, badEmail: MESSAGES.badEmail, needPhone: MESSAGES.needPhone, needConsent: MESSAGES.needConsent }).replace(/</g, '\\u003c')};
+  function show(text, ok) { msg.textContent = text; msg.className = 'signup-msg ' + (ok ? 'is-ok' : 'is-err'); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (busy) return;
+    var email = form.email.value.trim(), phone = form.phone.value.trim();
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) return show(M.badEmail, false);
+    if (form.sms_consent.checked && !phone) return show(M.needPhone, false);
+    if (!form.email_consent.checked && !form.sms_consent.checked) return show(M.needConsent, false);
+    busy = true; btn.disabled = true; btn.textContent = 'Signing up…'; show('', true);
+    fetch(form.action, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(new FormData(form)).toString() })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, message: M.error }; }); })
+      .then(function (d) { show(d.message || M.error, !!d.ok); if (d.ok) form.reset(); })
+      .catch(function () { show(M.error, false); })
+      .then(function () { busy = false; btn.disabled = false; btn.textContent = 'Sign up'; });
+  });
+})();
+</script>`;
+}
+
 // ---------- layout ----------
 function layout({ title, description, path, body, schema = [], image, noindex = false }) {
   return `<!doctype html>
@@ -205,15 +254,7 @@ ${schema.map(jsonld).join('\n')}
 ${body}
 </main>
 <footer class="foot"><div class="wrap foot-in">
-<div class="signup">
-<h2>Get direct-booking deals</h2>
-<p>Open dates and returning-guest rates, a couple of emails a month.</p>
-<form method="post" action="${esc(site.ghlFormAction || '#')}">
-<label class="sr" for="email">Email address</label>
-<input id="email" name="email" type="email" required placeholder="you@email.com" autocomplete="email">
-<button class="btn btn-dark" type="submit">Sign up</button>
-</form>
-</div>
+${signupBox(path)}
 <div class="foot-links">
 <div><h2>Stays</h2>${homesData.map((h) => `<a href="${h.url}">${esc(h.name)}</a>`).join('')}</div>
 <div><h2>More</h2><a href="/guides/">OKC guides</a>${Object.entries(stayTypes).map(([k, v]) => `<a href="/stays/for/${k}/">${esc(v.label)}</a>`).join('')}<a href="/#faq">FAQ</a></div>
@@ -236,11 +277,27 @@ const crumbs = (items) => ({ '@context': 'https://schema.org', '@type': 'Breadcr
 const faqSchema = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPage',
   mainEntity: faq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 
+// Combined guest rating (Airbnb + Vrbo + Booking.com, on a 5-point scale). Numbers and links only, never review text.
+// See docs/ratings.md. Hidden when a home has no rated reviews or the reviews call failed.
+const ratingLabel = (r) => `Average ${formatAverage(r.average)} out of 5 from ${formatCount(r.count)} on ${Object.keys(r.sources).map((k) => RATING_SOURCES[k]).join(', ')}`;
+const ratingText = (r) => `<span class="star" aria-hidden="true">★</span> <strong>${formatAverage(r.average)}</strong> · ${esc(formatCount(r.count))}${r.sample ? ' <em class="sample">sample data</em>' : ''}`;
+function ratingCardLine(h) {
+  return h.rating ? `<span class="rating" title="${esc(ratingLabel(h.rating))}"><span class="sr">${esc(ratingLabel(h.rating))}</span><span aria-hidden="true">${ratingText(h.rating)}</span></span>` : '';
+}
+function ratingBlock(h) {
+  if (!h.rating) return '';
+  const r = h.rating;
+  const from = Object.keys(r.sources).map((k) => RATING_SOURCES[k]);
+  const links = h.listingLinks.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="nofollow noopener">${esc(l.label)}</a>`);
+  return `<div class="prating"><p class="rating"><span class="sr">${esc(ratingLabel(r))}</span><span aria-hidden="true">${ratingText(r)}</span> <span class="muted">from guests on ${esc(from.join(', ').replace(/, ([^,]*)$/, ' and $1'))}</span></p>
+${links.length ? `<p class="rating-links muted small">See reviews on ${links.join(' · ')}</p>` : ''}</div>`;
+}
+
 function card(h, eager = false) {
   const p = h.photos[0];
   return `<a class="card" href="${h.url}">
 <div class="card-img">${p ? `<img src="${esc(p.src)}" alt="${esc(altFor(h, p, 0))}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : ''}<span class="pill">${esc(h.tag)}</span></div>
-<div class="card-body"><span class="card-name">${esc(h.name)}</span><span class="muted">${esc(h.area)}</span><span class="muted">${esc(specs(h))}</span>${h.rate ? `<span class="price"><strong>from ${money(h.rate)}</strong> night</span>` : ''}</div>
+<div class="card-body"><span class="card-name">${esc(h.name)}</span><span class="muted">${esc(h.area)}</span><span class="muted">${esc(specs(h))}</span>${ratingCardLine(h)}${h.rate ? `<span class="price"><strong>from ${money(h.rate)}</strong> night</span>` : ''}</div>
 </a>`;
 }
 
@@ -315,6 +372,7 @@ function propertyPage(h) {
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/#stays">Oklahoma City stays</a> › ${esc(h.name)}</nav>
 <h1 class="ptitle">${esc(h.name)}: ${esc(h.headline)}</h1>
 <p class="muted">${esc(specs(h))}${h.sqft ? ` · ${h.sqft.toLocaleString('en-US')} sq ft` : ''}</p>
+${ratingBlock(h)}
 <div class="gallery">${g5.map((p, i) => `<img class="${i === 0 ? 'g-big' : 'g-sm'}" src="${esc(p.src)}" alt="${esc(altFor(h, p, i))}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`).join('')}
 ${h.photos.length > 5 ? `<a class="btn btn-light g-all" href="#photos">Show all ${h.photos.length} photos</a>` : ''}</div>
 <div class="pgrid">
@@ -337,6 +395,7 @@ ${h.photos.length > 5 ? `<section id="photos"><h2>All photos</h2><div class="all
 </div>
 <aside class="book" id="book">
 <div class="book-top">${h.rate ? `<span class="book-price"><strong>from ${money(h.rate)}</strong> night</span>` : ''}<span class="badge">Lower than Airbnb</span></div>
+${h.rating ? `<p class="book-rating small">${ratingCardLine(h)}</p>` : ''}
 <p class="muted small">Pick your dates and guests to see the full price, including fees and taxes.</p>
 ${bookingWidget(h)}
 ${petNote(h)}
@@ -429,6 +488,41 @@ ${paths.map((p) => `<url><loc>${url(p)}</loc><lastmod>${today}</lastmod></url>`)
 `;
 }
 
+// Ratings and listing links. Live builds read each home's reviews from Hostfully (GET only); a failure on one home
+// only hides that home's rating and never fails the build. Without the Hostfully key there are no real reviews, so
+// no ratings are shown, unless SHOW_SAMPLE_RATINGS=1 asks for the fake fixture ones (labelled, never in production).
+async function addRatings(list, rawList) {
+  // Off switch: RATINGS_ENABLED=false in Netlify hides every rating and link line (no review calls) on the next build.
+  if (process.env.RATINGS_ENABLED === 'false') {
+    console.log('RATINGS_ENABLED=false: ratings and listing links left off');
+    for (const h of list) { h.rating = null; h.listingLinks = []; }
+    return;
+  }
+  const live = !!process.env.HOSTFULLY_API_KEY;
+  const sampleOk = !live && sampleRatingsAllowed(process.env);
+  if (!live && !sampleOk) console.log('No real review data (no HOSTFULLY_API_KEY): ratings left off. SHOW_SAMPLE_RATINGS=1 shows the fake sample ones.');
+  const reviewsByHome = [];
+  for (const [i, h] of list.entries()) {
+    const { links, warnings } = listingLinks(rawList[i].detail, configListingLinks?.[h.slug]);
+    for (const w of warnings) console.warn(`Warning: ${h.name}: ${w}`);
+    h.listingLinks = links;
+    let reviews = [];
+    if (live) {
+      try { reviews = await fetchReviews(h.uid); } catch (e) { console.warn(`Warning: ${h.name}: reviews not loaded, rating hidden (${e.message})`); }
+    } else if (sampleOk) reviews = rawList[i].reviews || [];
+    reviewsByHome.push(reviews);
+  }
+  // Booking.com's scale is decided once from every home's reviews (see lib/ratings.mjs).
+  const bookingTenScale = bookingTenPoint(reviewsByHome.flat());
+  if (bookingTenScale !== undefined) console.log(`Booking.com ratings read as out of ${bookingTenScale ? 10 : 5}`);
+  for (const [i, h] of list.entries()) {
+    h.rating = combineRatings(reviewsByHome[i], { bookingTenScale });
+    if (h.rating && !live) h.rating.sample = true;
+    for (const w of h.rating?.warnings || []) console.warn(`Warning: ${h.name}: ${w}`);
+    console.log(h.rating ? `Rating ${h.name}: ${formatAverage(h.rating.average)} from ${h.rating.count} (${JSON.stringify(h.rating.sources)})${live ? '' : ' [SAMPLE DATA]'}` : `Rating ${h.name}: none, hidden`);
+  }
+}
+
 // ---------- run ----------
 let homesData = [];
 const publishedGuides = guides.filter((g) => g.status === 'published');
@@ -436,6 +530,7 @@ const publishedGuides = guides.filter((g) => g.status === 'published');
 const raw = await loadData();
 homesData = raw.map((r, i) => normalize(r, homes[i]));
 for (const h of homesData) if (!h.photos.length) console.warn(`Warning: ${h.name} has no photos`);
+await addRatings(homesData, raw);
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
