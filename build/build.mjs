@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { site, homes, guides, amenityLabels, highlightOrder, stayTypes, listingLinks as configListingLinks } from '../site.config.mjs';
 import { fetchProperties, fetchReviews } from './hostfully.mjs';
 import { combineRatings, bookingTenPoint, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, RATING_SOURCES } from '../lib/ratings.mjs';
-import { EMAIL_CONSENT_TEXT, SMS_CONSENT_TEXT, MESSAGES } from '../lib/signup-consent.mjs';
+import { EMAIL_CONSENT_TEXT, SMS_CONSENT_TEXT, CONSENT_LINKS, MESSAGES } from '../lib/signup-consent.mjs';
+import { parseLegal } from '../lib/legal-md.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
@@ -163,6 +164,14 @@ const altFor = (h, p, i) => p.alt || `${h.name}, photo ${i + 1}`;
 // Posts to the signup function (netlify/functions/signup.mjs), which saves to the guest list in Supabase.
 // Works without JS (plain form post, the function answers with a small page). With JS it stays on the page.
 // See docs/signup.md.
+// The consent text exactly as stored, with "Terms (...)" and "Privacy Policy (...)" turned into links (new tab, so the
+// form isn't lost). Removing the tags gives back the stored string, escaped; test/signup.test.mjs checks that.
+function consentHtml(text) {
+  let html = esc(text);
+  for (const [words, href] of CONSENT_LINKS) html = html.replace(esc(words), `<a href="${href}" target="_blank" rel="noopener">${esc(words)}</a>`);
+  return html;
+}
+
 function signupBox(path) {
   return `<div class="signup">
 <h2>Get direct-booking deals</h2>
@@ -174,8 +183,8 @@ function signupBox(path) {
 <input id="su-email" name="email" type="email" required placeholder="you@email.com" autocomplete="email" maxlength="254">
 <label class="sr" for="su-phone">Mobile phone, optional, for texts</label>
 <input id="su-phone" name="phone" type="tel" placeholder="Mobile (optional, for texts)" autocomplete="tel" inputmode="tel" maxlength="20">
-<label class="su-check"><input type="checkbox" name="email_consent" value="yes"><span>${esc(EMAIL_CONSENT_TEXT)}</span></label>
-<label class="su-check"><input type="checkbox" name="sms_consent" value="yes"><span>${esc(SMS_CONSENT_TEXT)}</span></label>
+<label class="su-check"><input type="checkbox" name="email_consent" value="yes"><span>${consentHtml(EMAIL_CONSENT_TEXT)}</span></label>
+<label class="su-check"><input type="checkbox" name="sms_consent" value="yes"><span>${consentHtml(SMS_CONSENT_TEXT)}</span></label>
 <button class="btn btn-dark su-btn" type="submit">Sign up</button>
 <p class="signup-msg" role="status" aria-live="polite"></p>
 </form>
@@ -246,7 +255,7 @@ ${signupBox(path)}
 <div><h2>More</h2><a href="/guides/">OKC guides</a>${Object.entries(stayTypes).map(([k, v]) => `<a href="/stays/for/${k}/">${esc(v.label)}</a>`).join('')}<a href="/#faq">FAQ</a></div>
 </div>
 </div>
-<div class="wrap small">© ${new Date().getFullYear()} ${esc(site.name)} · ${esc(site.city)}, ${esc(site.region)}${site.phone ? ' · ' + esc(site.phone) : ''}${site.email ? ' · ' + esc(site.email) : ''}</div>
+<div class="wrap small">© ${new Date().getFullYear()} ${esc(site.name)} · ${esc(site.city)}, ${esc(site.region)}${site.phone ? ' · ' + esc(site.phone) : ''}${site.email ? ' · ' + `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ''} · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></div>
 </footer>
 </body>
 </html>`;
@@ -447,6 +456,21 @@ function guidesIndex() {
   return layout({ title: `Oklahoma City guides | ${site.name}`, description: 'Where to stay near Lake Hefner, Chisholm Creek and more in Oklahoma City.', path: '/guides/', body });
 }
 
+// /privacy and /terms, from content/legal/*.md (Harvey's text). See docs/legal-pages.md.
+// Written as privacy.html / terms.html so the address is exactly /privacy and /terms (Netlify serves /x from x.html).
+async function legalPage(file) {
+  const { meta, html, openBrackets } = parseLegal(await readFile(join(root, 'content/legal', file), 'utf8'));
+  if (openBrackets.length) console.warn(`Warning: ${meta.path} still has ${openBrackets.length} bracket(s) to fill before launch: ${openBrackets.join(' | ')}`);
+  const body = `<article class="wrap narrow block legal">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › ${esc(meta.title)}</nav>
+<h1 class="ptitle">${esc(meta.title)}</h1>
+<p class="muted legal-brand">${esc(site.name)}</p>
+${html}
+</article>`;
+  return { path: meta.path, html: layout({ title: `${meta.title} | ${site.name}`, description: meta.description, path: meta.path, body,
+    schema: [crumbs([['Home', '/'], [meta.title, meta.path]])] }) };
+}
+
 function llmsTxt() {
   return `# ${site.name}
 
@@ -527,6 +551,7 @@ for (const h of homesData) { await write(join(h.url, 'index.html'), propertyPage
 for (const key of Object.keys(stayTypes)) { const p = stayTypePage(key); await write(join(p.path, 'index.html'), p.html); paths.push(p.path); }
 await write('guides/index.html', guidesIndex()); paths.push('/guides/');
 for (const g of publishedGuides) { const p = guidePage(g); await write(join(p.path, 'index.html'), p.html); paths.push(p.path); }
+for (const f of ['privacy.md', 'terms.md']) { const p = await legalPage(f); await write(p.path.slice(1) + '.html', p.html); paths.push(p.path); }
 await write('404.html', layout({ title: `Page not found | ${site.name}`, description: 'Page not found.', path: '/404', noindex: true,
   body: `<div class="wrap block"><h1 class="ptitle">That page isn't here</h1><p><a href="/">See all homes</a></p></div>` }));
 await write('sitemap.xml', sitemap(paths));
