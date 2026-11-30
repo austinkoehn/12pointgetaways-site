@@ -6,9 +6,9 @@ export const site = {
   domain: 'https://12pointgetaways.com',
   city: 'Oklahoma City',
   region: 'OK',
-  // Shown in the footer and in schema.org data. Fill in before launch.
-  phone: '',
-  email: '',
+  // Shown in the footer and in schema.org data.
+  phone: '(405) 730-5762',
+  email: 'team@12pointgetaways.com',
   googleBusinessProfileUrl: '', // the management company's GBP link
   sameAs: [], // Airbnb / Vrbo / Instagram profile URLs
   cancellation: 'Full refund if you cancel 14 or more days before check-in. 50% refund inside 14 days.',
@@ -168,14 +168,46 @@ export const stayTypes = {
 };
 
 // Links to each home's listing on the booking sites, shown under its combined rating (see docs/ratings.md).
-// Airbnb comes from Hostfully automatically (the listing id Hostfully syncs), so leave it blank unless it needs
-// overriding. Hostfully doesn't give us Vrbo or Booking.com listing links: paste the full https link from the
+// Airbnb also comes from Hostfully automatically (the listing id Hostfully syncs); it's filled in here too (same ids,
+// checked Nov 30, 2026) so the link is right even when Hostfully's id is missing. Hostfully doesn't give us Vrbo or Booking.com listing links: paste the full https link from the
 // listing page (e.g. https://www.vrbo.com/1234567 or https://www.booking.com/hotel/us/....html). Blank = no link.
 export const listingLinks = {
-  'sunset-at-65th-whole-house': { airbnb: '', vrbo: '', bookingCom: '' },
-  'stratford-4br-hot-tub-pool-table': { airbnb: '', vrbo: '', bookingCom: '' },
-  'sunset-at-65th-unit-a': { airbnb: '', vrbo: '', bookingCom: '' },
-  'cozy-nest-3br-theater-gaming': { airbnb: '', vrbo: '', bookingCom: '' },
-  'the-arches-2br-western-ave': { airbnb: '', vrbo: '', bookingCom: '' },
-  'sunset-at-65th-unit-b': { airbnb: '', vrbo: '', bookingCom: '' },
+  'sunset-at-65th-whole-house': {
+    airbnb: 'https://www.airbnb.com/rooms/1581386800639693198',
+    vrbo: 'https://www.vrbo.com/5034789',
+    bookingCom: 'https://www.booking.com/hotel/us/luxury-4br-okc-retreat-w-hot-tub-firepit.html',
+  },
+  'stratford-4br-hot-tub-pool-table': {
+    airbnb: 'https://www.airbnb.com/rooms/1348985373737374197',
+    vrbo: 'https://www.vrbo.com/4539199',
+    bookingCom: 'https://www.booking.com/hotel/us/new-4-bdr-okc-hot-tub-pool-table-12-point-getaway.html',
+  },
+  'sunset-at-65th-unit-a': { airbnb: 'https://www.airbnb.com/rooms/1653152957051236141', vrbo: '', bookingCom: '' },
+  'cozy-nest-3br-theater-gaming': {
+    airbnb: 'https://www.airbnb.com/rooms/1686257666713371012',
+    vrbo: '',
+    bookingCom: 'https://www.booking.com/hotel/us/luxury-3br-okc-retreat-w-patio-gaming.html',
+  },
+  'the-arches-2br-western-ave': {
+    airbnb: 'https://www.airbnb.com/rooms/642511591613620742',
+    vrbo: 'https://www.vrbo.com/3557904',
+    bookingCom: 'https://www.booking.com/hotel/us/the-arches-walk-to-western-ave-district.html',
+  },
+  'sunset-at-65th-unit-b': { airbnb: 'https://www.airbnb.com/rooms/1640843942409249322', vrbo: '', bookingCom: '' },
+};
+
+// Hand-entered combined rating per home, read off the public Airbnb, Vrbo and Booking.com listings (Hostfully's reviews
+// API returns no reviews for our homes). When a home has an entry here it is shown instead of anything from the API or
+// the sample data. Refresh monthly: see docs/ratings.md.
+// count = total reviews across the sites; average = combined average OUT OF 5, weighted by review count (Vrbo and
+// Booking.com score out of 10, so halve those before combining); asOf = the day you read them (shown as "as of Nov 2026");
+// sources = the sites whose scores are in the number (a listing with no score yet is linked but not listed here).
+// Delete a home's entry to hide its rating.
+export const manualRatings = {
+  'stratford-4br-hot-tub-pool-table': { count: 99, average: 4.98, asOf: '2026-11-30', sources: ['AIRBNB', 'VRBO', 'BOOKING_DOT_COM'] },
+  'sunset-at-65th-whole-house': { count: 27, average: 4.95, asOf: '2026-11-30', sources: ['AIRBNB', 'VRBO', 'BOOKING_DOT_COM'] },
+  'sunset-at-65th-unit-a': { count: 6, average: 4.83, asOf: '2026-11-30', sources: ['AIRBNB'] },
+  'sunset-at-65th-unit-b': { count: 8, average: 5.0, asOf: '2026-11-30', sources: ['AIRBNB'] },
+  'cozy-nest-3br-theater-gaming': { count: 7, average: 4.86, asOf: '2026-11-30', sources: ['AIRBNB'] }, // Booking.com has no score yet
+  'the-arches-2br-western-ave': { count: 308, average: 4.97, asOf: '2026-11-30', sources: ['AIRBNB', 'VRBO', 'BOOKING_DOT_COM'] },
 };

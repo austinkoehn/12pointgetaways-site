@@ -2,7 +2,7 @@
 
 Each home's page shows one rating built from all of its guest reviews on Airbnb, Vrbo and Booking.com, for example:
 
-> ★ 4.99 · 120 reviews from guests on Airbnb, Vrbo and Booking.com
+> ★ 4.98 · 99 reviews from guests on Airbnb, Vrbo and Booking.com, as of Nov 2026
 > See reviews on Airbnb · Vrbo · Booking.com
 
 The same "★ 4.99 · 120 reviews" line is in the home's booking box and on its card (main page, "More homes nearby",
@@ -12,6 +12,43 @@ The links open the home's listing on that site in a new tab (`rel="nofollow noop
 Code: `lib/ratings.mjs` (math and links), `fetchReviews()` in `build/hostfully.mjs` (data), `addRatings()`,
 `ratingBlock()` and `ratingCardLine()` in `build/build.mjs` (page output), `.rating`/`.prating` in `static/styles.css`.
 Tests: `test/ratings.test.mjs` (`npm test`).
+
+## Hand-entered ratings (what the site uses now)
+
+Hostfully's reviews API (`GET /reviews` and `/reviews/statistics`) returns **0 reviews** for all six homes, so the
+numbers are read by hand off the public listings and typed into `manualRatings` in `site.config.mjs`, keyed by the
+home's slug:
+
+```js
+'stratford-4br-hot-tub-pool-table': { count: 99, average: 4.98, asOf: '2026-11-30', sources: ['AIRBNB', 'VRBO', 'BOOKING_DOT_COM'] },
+```
+
+- `count`: total reviews across the sites. `average`: the combined average **out of 5**, weighted by review count.
+  `asOf`: the day you read them (`YYYY-MM-DD`; the page shows "as of Nov 2026"). `sources`: the sites whose scores are
+  in the number (`AIRBNB`, `VRBO`, `BOOKING_DOT_COM`). A listing with no score yet (Cozy Nest on Booking.com) is linked
+  in `listingLinks` but left out of `sources`.
+- A home with an entry always shows it: with or without `HOSTFULLY_API_KEY`, in production, and in place of the API
+  or the `SHOW_SAMPLE_RATINGS` sample data. `RATINGS_ENABLED=false` still hides everything. Homes without an entry
+  keep the old behavior (API when there's a key, sample data only on request).
+- An entry that doesn't check out (average above 5 or not a number, count not a whole number, bad date, no sources)
+  hides that home's rating and logs `Warning: <home>: manual rating ...`, so a typo never shows a wrong number. The
+  build logs each manual rating, e.g. `Rating Stratford: 4.98 from 99 on AIRBNB, VRBO, BOOKING_DOT_COM [MANUAL, as of Nov 2026]`.
+- To hide one home's rating, delete its entry. To go back to the API once Hostfully returns reviews, delete the entries.
+
+### Refreshing the numbers (monthly)
+
+1. For each home, open its listings (the links in `listingLinks`) and note each site's score and review count.
+   Airbnb scores out of 5. **Vrbo and Booking.com score out of 10: halve them** (Vrbo 9.8 → 4.9).
+2. Combine, weighted by review count: (Airbnb score × Airbnb count + Vrbo/2 × Vrbo count + Booking/2 × Booking count)
+   ÷ total count. **Round down** to 2 decimals (4.996 → 4.99). Sites with no score yet don't count.
+   Example: Airbnb 4.98 × 80 + Vrbo 9.8/2 × 10 + Booking 9.6/2 × 5 = 398.4 + 49 + 24 = 471.4 ÷ 95 = 4.962 → 4.96.
+3. Update `count`, `average` and `asOf` for each home in `site.config.mjs` (and `sources` if a site got its first
+   score). If a home gets a new listing, add its link to `listingLinks`.
+4. Update the expected numbers in the "site.config manual ratings" test in `test/ratings.test.mjs`, run `npm test` and
+   `npm run build`, and open a PR. Check one home page on the Netlify deploy preview before merging.
+
+Last refresh: Nov 30, 2026 (Stratford 99 / 4.98, Sunset whole house 27 / 4.95, Unit A 6 / 4.83, Unit B 8 / 5.00,
+Cozy Nest 7 / 4.86, The Arches 308 / 4.97). No Vrbo listing known for Cozy Nest, Unit A or Unit B yet.
 
 ## What we do not show
 
@@ -23,7 +60,7 @@ Tests: `test/ratings.test.mjs` (`npm test`).
   numbers risks a structured-data manual action. The rating is plain visible text only.
 - No browser-side API calls. Everything is computed at build time and written into the static HTML.
 
-## Data source
+## Data source (API, used for homes without a hand-entered rating)
 
 At build time, with `HOSTFULLY_API_KEY` set (Netlify), for each home:
 
@@ -44,14 +81,15 @@ source and its scale isn't documented, so we compute from the individual reviews
    Direct (`HOSTFULLY`), Facebook, Tripadvisor and Revyoos reviews are not counted (list: `RATING_SOURCES`).
 2. Skip reviews with no rating (null, empty, 0, not a number). They are not counted at all, not counted as 0.
 3. Put every rating on a 5-point scale:
-   - Booking.com scores out of 10. Hostfully's API says `rating` is an integer but not which scale Booking.com
-     reviews arrive on. So the build looks at **every home's** Booking.com ratings together (`bookingTenPoint()`):
-     if any is above 5, all Booking.com ratings are treated as out of 10 and halved (10 → 5.0, 9 → 4.5). If none is
-     above 5, they're taken as already out of 5 (so they are never halved twice) and the build logs a warning. The log
-     line `Booking.com ratings read as out of 10` (or 5) shows which one each build used. Deciding across all homes
-     means a home whose few Booking.com reviews happen to be 5/10 or lower is still read correctly. (Remaining edge
-     case: if every Booking.com review we have is 5/10 or lower, they'd be read as out of 5. Very unlikely.)
-   - Airbnb and Vrbo score out of 5. A rating above 5 there can only be a 10-point score, so that one review is halved
+   - Booking.com and Vrbo score out of 10 (Vrbo switched to a 10-point score in 2026). Hostfully's API says `rating`
+     is an integer but not which scale these arrive on. So for each of the two, the build looks at **every home's**
+     ratings from that site together (`tenPointScales()`): if any is above 5, all of that site's ratings are treated as
+     out of 10 and halved (10 → 5.0, 9 → 4.5). If none is above 5, they're taken as already out of 5 (so they are
+     never halved twice) and the build logs a warning. The log lines `Booking.com ratings read as out of 10` and
+     `Vrbo ratings read as out of 10` (or 5) show which one each build used. Deciding across all homes means a home
+     whose few scores happen to be 5/10 or lower is still read correctly. (Remaining edge case: if every review we
+     have from one of these sites is 5/10 or lower, they'd be read as out of 5. Very unlikely.)
+   - Airbnb scores out of 5. A rating above 5 there can only be a 10-point score, so that one review is halved
      (warning logged).
    - Anything above 10 is invalid and skipped (warning logged).
 4. Average = sum of the normalized ratings / number of rated reviews. Each review counts once, so a platform with more
@@ -73,8 +111,8 @@ removed reviews; Booking.com drops reviews after 36 months. Ours covers every ra
 
 ### Builds without the Hostfully key
 
-Without `HOSTFULLY_API_KEY` there are no real reviews, so by default **no ratings are shown at all** (log: `No real
-review data ... ratings left off`). That way made-up numbers can't reach the live site by accident, for example from a
+Without `HOSTFULLY_API_KEY` there are no real reviews, so by default **homes without a hand-entered rating show no
+rating** (log: `No real review data ... homes without a manual rating get none`). Hand-entered ratings still show. That way made-up numbers can't reach the live site by accident, for example from a
 local build deployed by hand or a missing key.
 
 `data/fixture.json` has **fake sample ratings** (`reviews` arrays: source and score only) for seeing the design. They

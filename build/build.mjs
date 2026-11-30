@@ -3,11 +3,12 @@
 import { mkdir, writeFile, readFile, rm, cp } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { site, homes, guides, amenityLabels, highlightOrder, stayTypes, listingLinks as configListingLinks } from '../site.config.mjs';
+import { site, homes, guides, amenityLabels, highlightOrder, stayTypes, listingLinks as configListingLinks, manualRatings } from '../site.config.mjs';
 import { fetchProperties, fetchReviews } from './hostfully.mjs';
-import { combineRatings, bookingTenPoint, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, RATING_SOURCES } from '../lib/ratings.mjs';
+import { combineRatings, tenPointScales, manualRating, formatAsOf, sampleRatingsAllowed, formatAverage, formatCount, listingLinks, RATING_SOURCES } from '../lib/ratings.mjs';
 import { petRuleText, petNoteHtml } from '../lib/pets.mjs';
-import { EMAIL_CONSENT_TEXT, SMS_CONSENT_TEXT, MESSAGES } from '../lib/signup-consent.mjs';
+import { EMAIL_CONSENT_TEXT, SMS_CONSENT_TEXT, CONSENT_LINKS, MESSAGES } from '../lib/signup-consent.mjs';
+import { parseLegal } from '../lib/legal-md.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
@@ -164,6 +165,14 @@ const altFor = (h, p, i) => p.alt || `${h.name}, photo ${i + 1}`;
 // Posts to the signup function (netlify/functions/signup.mjs), which saves to the guest list in Supabase.
 // Works without JS (plain form post, the function answers with a small page). With JS it stays on the page.
 // See docs/signup.md.
+// The consent text exactly as stored, with "Terms (...)" and "Privacy Policy (...)" turned into links (new tab, so the
+// form isn't lost). Removing the tags gives back the stored string, escaped; test/signup.test.mjs checks that.
+function consentHtml(text) {
+  let html = esc(text);
+  for (const [words, href] of CONSENT_LINKS) html = html.replace(esc(words), `<a href="${href}" target="_blank" rel="noopener">${esc(words)}</a>`);
+  return html;
+}
+
 function signupBox(path) {
   return `<div class="signup">
 <h2>Get direct-booking deals</h2>
@@ -175,8 +184,8 @@ function signupBox(path) {
 <input id="su-email" name="email" type="email" required placeholder="you@email.com" autocomplete="email" maxlength="254">
 <label class="sr" for="su-phone">Mobile phone, optional, for texts</label>
 <input id="su-phone" name="phone" type="tel" placeholder="Mobile (optional, for texts)" autocomplete="tel" inputmode="tel" maxlength="20">
-<label class="su-check"><input type="checkbox" name="email_consent" value="yes"><span>${esc(EMAIL_CONSENT_TEXT)}</span></label>
-<label class="su-check"><input type="checkbox" name="sms_consent" value="yes"><span>${esc(SMS_CONSENT_TEXT)}</span></label>
+<label class="su-check"><input type="checkbox" name="email_consent" value="yes"><span>${consentHtml(EMAIL_CONSENT_TEXT)}</span></label>
+<label class="su-check"><input type="checkbox" name="sms_consent" value="yes"><span>${consentHtml(SMS_CONSENT_TEXT)}</span></label>
 <button class="btn btn-dark su-btn" type="submit">Sign up</button>
 <p class="signup-msg" role="status" aria-live="polite"></p>
 </form>
@@ -247,7 +256,7 @@ ${signupBox(path)}
 <div><h2>More</h2><a href="/guides/">OKC guides</a>${Object.entries(stayTypes).map(([k, v]) => `<a href="/stays/for/${k}/">${esc(v.label)}</a>`).join('')}<a href="/#faq">FAQ</a></div>
 </div>
 </div>
-<div class="wrap small">© ${new Date().getFullYear()} ${esc(site.name)} · ${esc(site.city)}, ${esc(site.region)}${site.phone ? ' · ' + esc(site.phone) : ''}${site.email ? ' · ' + esc(site.email) : ''}</div>
+<div class="wrap small">© ${new Date().getFullYear()} ${esc(site.name)} · ${esc(site.city)}, ${esc(site.region)}${site.phone ? ' · ' + esc(site.phone) : ''}${site.email ? ' · ' + `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ''} · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></div>
 </footer>
 </body>
 </html>`;
@@ -266,7 +275,7 @@ const faqSchema = (faq) => ({ '@context': 'https://schema.org', '@type': 'FAQPag
 
 // Combined guest rating (Airbnb + Vrbo + Booking.com, on a 5-point scale). Numbers and links only, never review text.
 // See docs/ratings.md. Hidden when a home has no rated reviews or the reviews call failed.
-const ratingLabel = (r) => `Average ${formatAverage(r.average)} out of 5 from ${formatCount(r.count)} on ${Object.keys(r.sources).map((k) => RATING_SOURCES[k]).join(', ')}`;
+const ratingLabel = (r) => `Average ${formatAverage(r.average)} out of 5 from ${formatCount(r.count)} on ${Object.keys(r.sources).map((k) => RATING_SOURCES[k]).join(', ')}${r.asOf ? `, as of ${formatAsOf(r.asOf, 'long')}` : ''}`;
 const ratingText = (r) => `<span class="star" aria-hidden="true">★</span> <strong>${formatAverage(r.average)}</strong> · ${esc(formatCount(r.count))}${r.sample ? ' <em class="sample">sample data</em>' : ''}`;
 function ratingCardLine(h) {
   return h.rating ? `<span class="rating" title="${esc(ratingLabel(h.rating))}"><span class="sr">${esc(ratingLabel(h.rating))}</span><span aria-hidden="true">${ratingText(h.rating)}</span></span>` : '';
@@ -276,7 +285,7 @@ function ratingBlock(h) {
   const r = h.rating;
   const from = Object.keys(r.sources).map((k) => RATING_SOURCES[k]);
   const links = h.listingLinks.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="nofollow noopener">${esc(l.label)}</a>`);
-  return `<div class="prating"><p class="rating"><span class="sr">${esc(ratingLabel(r))}</span><span aria-hidden="true">${ratingText(r)}</span> <span class="muted">from guests on ${esc(from.join(', ').replace(/, ([^,]*)$/, ' and $1'))}</span></p>
+  return `<div class="prating"><p class="rating"><span class="sr">${esc(ratingLabel(r))}</span><span aria-hidden="true">${ratingText(r)}</span> <span class="muted">from guests on ${esc(from.join(', ').replace(/, ([^,]*)$/, ' and $1'))}${r.asOf ? `, as of ${esc(formatAsOf(r.asOf))}` : ''}</span></p>
 ${links.length ? `<p class="rating-links muted small">See reviews on ${links.join(' · ')}</p>` : ''}</div>`;
 }
 
@@ -449,6 +458,21 @@ function guidesIndex() {
   return layout({ title: `Oklahoma City guides | ${site.name}`, description: 'Where to stay near Lake Hefner, Chisholm Creek and more in Oklahoma City.', path: '/guides/', body });
 }
 
+// /privacy and /terms, from content/legal/*.md (Harvey's text). See docs/legal-pages.md.
+// Written as privacy.html / terms.html so the address is exactly /privacy and /terms (Netlify serves /x from x.html).
+async function legalPage(file) {
+  const { meta, html, openBrackets } = parseLegal(await readFile(join(root, 'content/legal', file), 'utf8'));
+  if (openBrackets.length) console.warn(`Warning: ${meta.path} still has ${openBrackets.length} bracket(s) to fill before launch: ${openBrackets.join(' | ')}`);
+  const body = `<article class="wrap narrow block legal">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › ${esc(meta.title)}</nav>
+<h1 class="ptitle">${esc(meta.title)}</h1>
+<p class="muted legal-brand">${esc(site.name)}</p>
+${html}
+</article>`;
+  return { path: meta.path, html: layout({ title: `${meta.title} | ${site.name}`, description: meta.description, path: meta.path, body,
+    schema: [crumbs([['Home', '/'], [meta.title, meta.path]])] }) };
+}
+
 function llmsTxt() {
   return `# ${site.name}
 
@@ -478,6 +502,7 @@ ${paths.map((p) => `<url><loc>${url(p)}</loc><lastmod>${today}</lastmod></url>`)
 // Ratings and listing links. Live builds read each home's reviews from Hostfully (GET only); a failure on one home
 // only hides that home's rating and never fails the build. Without the Hostfully key there are no real reviews, so
 // no ratings are shown, unless SHOW_SAMPLE_RATINGS=1 asks for the fake fixture ones (labelled, never in production).
+// A home with an entry in manualRatings (site.config.mjs) shows those hand-entered numbers instead, with or without the key.
 async function addRatings(list, rawList) {
   // Off switch: RATINGS_ENABLED=false in Netlify hides every rating and link line (no review calls) on the next build.
   if (process.env.RATINGS_ENABLED === 'false') {
@@ -487,23 +512,34 @@ async function addRatings(list, rawList) {
   }
   const live = !!process.env.HOSTFULLY_API_KEY;
   const sampleOk = !live && sampleRatingsAllowed(process.env);
-  if (!live && !sampleOk) console.log('No real review data (no HOSTFULLY_API_KEY): ratings left off. SHOW_SAMPLE_RATINGS=1 shows the fake sample ones.');
+  if (!live && !sampleOk) console.log('No real review data (no HOSTFULLY_API_KEY): homes without a manual rating get none. SHOW_SAMPLE_RATINGS=1 shows the fake sample ones.');
   const reviewsByHome = [];
+  const manualByHome = [];
   for (const [i, h] of list.entries()) {
     const { links, warnings } = listingLinks(rawList[i].detail, configListingLinks?.[h.slug]);
     for (const w of warnings) console.warn(`Warning: ${h.name}: ${w}`);
     h.listingLinks = links;
+    // Hand-entered numbers (manualRatings in site.config.mjs) win over the API and the sample data; no review call.
+    const manual = manualRating(manualRatings?.[h.slug]);
+    for (const w of manual.warnings) console.warn(`Warning: ${h.name}: ${w}`);
+    manualByHome.push(manualRatings?.[h.slug] != null ? manual.rating : undefined);
     let reviews = [];
-    if (live) {
+    if (manualRatings?.[h.slug] != null) { /* manual entry (or an invalid one, which hides the rating) */ }
+    else if (live) {
       try { reviews = await fetchReviews(h.uid); } catch (e) { console.warn(`Warning: ${h.name}: reviews not loaded, rating hidden (${e.message})`); }
     } else if (sampleOk) reviews = rawList[i].reviews || [];
     reviewsByHome.push(reviews);
   }
-  // Booking.com's scale is decided once from every home's reviews (see lib/ratings.mjs).
-  const bookingTenScale = bookingTenPoint(reviewsByHome.flat());
-  if (bookingTenScale !== undefined) console.log(`Booking.com ratings read as out of ${bookingTenScale ? 10 : 5}`);
+  // Booking.com's and Vrbo's scales (out of 10 or 5) are decided once from every home's reviews (see lib/ratings.mjs).
+  const tenScale = tenPointScales(reviewsByHome.flat());
+  for (const [k, ten] of Object.entries(tenScale)) console.log(`${RATING_SOURCES[k]} ratings read as out of ${ten ? 10 : 5}`);
   for (const [i, h] of list.entries()) {
-    h.rating = combineRatings(reviewsByHome[i], { bookingTenScale });
+    if (manualByHome[i] !== undefined) {
+      h.rating = manualByHome[i];
+      console.log(h.rating ? `Rating ${h.name}: ${formatAverage(h.rating.average)} from ${h.rating.count} on ${Object.keys(h.rating.sources).join(', ')} [MANUAL, as of ${formatAsOf(h.rating.asOf)}]` : `Rating ${h.name}: manual entry not valid, hidden`);
+      continue;
+    }
+    h.rating = combineRatings(reviewsByHome[i], { tenScale });
     if (h.rating && !live) h.rating.sample = true;
     for (const w of h.rating?.warnings || []) console.warn(`Warning: ${h.name}: ${w}`);
     console.log(h.rating ? `Rating ${h.name}: ${formatAverage(h.rating.average)} from ${h.rating.count} (${JSON.stringify(h.rating.sources)})${live ? '' : ' [SAMPLE DATA]'}` : `Rating ${h.name}: none, hidden`);
@@ -529,6 +565,7 @@ for (const h of homesData) { await write(join(h.url, 'index.html'), propertyPage
 for (const key of Object.keys(stayTypes)) { const p = stayTypePage(key); await write(join(p.path, 'index.html'), p.html); paths.push(p.path); }
 await write('guides/index.html', guidesIndex()); paths.push('/guides/');
 for (const g of publishedGuides) { const p = guidePage(g); await write(join(p.path, 'index.html'), p.html); paths.push(p.path); }
+for (const f of ['privacy.md', 'terms.md']) { const p = await legalPage(f); await write(p.path.slice(1) + '.html', p.html); paths.push(p.path); }
 await write('404.html', layout({ title: `Page not found | ${site.name}`, description: 'Page not found.', path: '/404', noindex: true,
   body: `<div class="wrap block"><h1 class="ptitle">That page isn't here</h1><p><a href="/">See all homes</a></p></div>` }));
 await write('sitemap.xml', sitemap(paths));
