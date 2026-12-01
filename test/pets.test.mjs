@@ -19,9 +19,9 @@ test('all six homes have the expected petFee', () => {
 });
 
 for (const [slug, fee] of Object.entries(expected).filter(([, f]) => f > 0)) {
-  test(`${slug}: note and house rule say $${fee}, tell us when you book`, () => {
+  test(`${slug}: note and house rule say $${fee}, type it in the message box`, () => {
     const h = bySlug[slug];
-    assert.equal(petNoteText(h), `Bringing pets? Tell us how many (max 4) when you book. $${fee} per pet per stay, added after booking.`);
+    assert.equal(petNoteText(h), `Bringing pets? Type how many (max 4) in the message box on the next page. $${fee} per pet per stay, added after booking.`);
     assert.equal(petRuleText(h), `Pets allowed (max 4), $${fee} per pet per stay, added after booking`);
   });
 }
