@@ -28,4 +28,4 @@ Guides only go live when their `status` is `published` and every fact in them ha
 
 ## Pets
 
-Hostfully's checkout can't let guests pick pets. Under Book now each home says "Bringing pets? Tell us how many (max 4) when you book. $X per pet per stay, added after booking." (Unit B: "Sorry, no pets at this home."). On direct bookings the pet fee is added by hand after booking and a Hostfully payment link is sent. The per-home fee is `petFee` in `site.config.mjs` (0 = no pets); text lives in `lib/pets.mjs`.
+Hostfully's checkout can't let guests pick pets, but its booking page has an "Enter a brief message" box saved with the booking. Under Book now each home says "Bringing pets? Type how many (max 4) in the message box on the next page. $X per pet per stay, added after booking." (Unit B: "Sorry, no pets at this home."). On direct bookings the pet fee is added by hand after booking and a Hostfully payment link is sent. The per-home fee is `petFee` in `site.config.mjs` (0 = no pets); text lives in `lib/pets.mjs`.

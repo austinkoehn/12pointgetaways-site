@@ -24,8 +24,9 @@ Attorney review (AB Law) of the service-animal wording and the text-message cons
   - Booking and door-code messages go out by text, by email, or through the booking platform's app.
   - Website analytics: basic analytics from the website host and booking platform; no advertising pixels or ad-targeting cookies.
   - Professional advisers and insurers (accountant, lawyers, insurance company) are listed as service providers.
-  - Terms section 6 (Pets): "Tell us how many when you book. Let us know the number of pets when you book, and we'll add the
-    pet fee after booking." (replaces "Add pets at checkout").
+  - Terms section 6 (Pets): "Type the number of pets in the message box when you book. When you book, type how many pets are
+    coming in the message box on the booking page, and we'll add the pet fee after booking." (replaces "Tell us how many
+    when you book", which replaced "Add pets at checkout").
 
 ## Files
 

@@ -42,7 +42,7 @@ We try to keep prices and availability accurate, but they come from our booking 
 - **Pet fee:** $50 per pet, per stay. At The Arches the pet fee is $30 per pet, per stay.
 - **Maximum:** 4 pets per booking.
 - **No pets:** Sunset at 65th, Unit B does not allow pets.
-- **Tell us how many when you book.** Let us know the number of pets when you book, and we'll add the pet fee after booking.
+- **Type the number of pets in the message box when you book.** When you book, type how many pets are coming in the message box on the booking page, and we'll add the pet fee after booking.
 - **Service animals:** Service animals are welcome at all of our homes, including Unit B, and are not charged a pet fee and do not count toward the pet limit. Guests are responsible for any damage a service animal causes.
 - The rental agreement, house rules, and the price shown at checkout control if they differ from this section.
 

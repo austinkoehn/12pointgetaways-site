@@ -38,7 +38,8 @@ test('legal sources: effective date, final (no draft note, no open brackets), no
     assert.doesNotMatch(md, /truvi/i);
   }
   const terms = await read('content/legal/terms.md');
-  assert.match(terms, /\*\*Tell us how many when you book\.\*\* Let us know the number of pets when you book, and we'll add the pet fee after booking\./);
+  assert.match(terms, /\*\*Type the number of pets in the message box when you book\.\*\* When you book, type how many pets are coming in the message box on the booking page, and we'll add the pet fee after booking\./);
+  assert.doesNotMatch(terms, /Tell us how many/);
   assert.doesNotMatch(terms, /Add pets at checkout/);
 });
 
