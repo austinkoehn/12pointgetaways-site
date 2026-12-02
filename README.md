@@ -13,14 +13,15 @@ Direct booking site for 12 Point Getaways. Static pages built from Hostfully lis
 - Rollback: revert the PR's **merge commit** on `main` (`git revert -m 1 <merge sha>` in a PR), or in Netlify publish the previous production deploy. Book buttons then go back to plain links to `book.12pointgetaways.com`. There's no feature flag; rollback is the off switch.
 - The header logo is `static/logo-12pg-horizontal.png` (547×120, tightly cropped, transparent, made for light backgrounds). After merge it's also served at https://12pointgetaways.com/logo-12pg-horizontal.png for the Hostfully booking-site header.
 
-- `site.config.mjs` — the six homes, their intros and SEO titles, local guides, amenity labels. Edit this for content changes.
-- `build/build.mjs` — builds `dist/`. With `HOSTFULLY_API_KEY` set it pulls live data from Hostfully (read-only); without it, it uses `data/fixture.json`.
+- `site.config.mjs` — the six homes, their intros, headlines, SEO titles and meta descriptions, local guides, amenity labels. Edit this for content changes. Stay pages (`/stays/...`) are the public landing pages for each home; the header, footer and homepage link to every stay and published guide. Checkout still happens on `book.12pointgetaways.com`.
+- `build/build.mjs` — builds `dist/`. With `HOSTFULLY_API_KEY` set it pulls live data from Hostfully (read-only); without it, it uses `data/fixture.json`. Every page gets a canonical tag, a unique title and meta description, and schema.org JSON-LD (`LodgingBusiness` on the brand, `VacationRental` on each stay). The sitemap at `/sitemap.xml` lists every public page.
+- Search and landing-page notes: [docs/seo.md](docs/seo.md).
 - `static/styles.css` — the look.
 - `lib/ratings.mjs` — each home's combined guest rating ("★ 4.99 · 120 reviews") from its Airbnb, Vrbo and Booking.com reviews in Hostfully, on a 5-point scale, plus links to those listings. Numbers and links only, never review text. Math, fallback and how to fill the Vrbo/Booking.com links (`listingLinks` in `site.config.mjs`): [docs/ratings.md](docs/ratings.md).
 - `content/legal/privacy.md`, `content/legal/terms.md` + `lib/legal-md.mjs` — the /privacy and /terms pages (final wording from Legal, Nov 30, 2026; linked in every footer and from the text consent). Sources, how to edit, go-live steps: [docs/legal-pages.md](docs/legal-pages.md).
 - `netlify/functions/signup.mjs` + `lib/signup-consent.mjs` — the footer "Get direct-booking deals" signup. Saves to our own guest list in Supabase (`public.guest_signups`, migration in `supabase/migrations/`), parked as `new`, and sends nothing. Off switch: `SIGNUP_ENABLED=false` or no `SIGNUP_DATABASE_URL`. Full details, env vars and rollback: [docs/signup.md](docs/signup.md).
 
-Build locally: `node build/build.mjs`, then open `dist/index.html` through any static server. Tests: `npm test` (see docs/signup.md and docs/ratings.md). Add `SHOW_SAMPLE_RATINGS=1` to see the fake sample ratings locally.
+Build locally: `node build/build.mjs`, then open `dist/index.html` through any static server. Tests: `npm test` (see docs/signup.md, docs/ratings.md and docs/seo.md). Built-page checks, including the SEO checks, need `npm run build` first. Add `SHOW_SAMPLE_RATINGS=1` to see the fake sample ratings locally.
 
 Netlify: build command `node build/build.mjs`, publish `dist`, functions in `netlify/functions`, env vars `HOSTFULLY_API_KEY`, `SIGNUP_DATABASE_URL`, `SIGNUP_ENABLED`, `RATINGS_ENABLED` (optional off switch) (never commit them). A nightly build hook keeps listings fresh.
 
