@@ -243,7 +243,23 @@ ${schema.map(jsonld).join('\n')}
 <body>
 <header class="top"><div class="wrap top-in">
 <a class="brand" href="/" aria-label="${esc(site.name)} home"><img class="logo" src="/logo-12pg-horizontal.png" alt="${esc(site.name)}" width="547" height="120"></a>
-<nav class="nav" aria-label="Main"><a href="/#stays">Stays</a><a href="/guides/">OKC guides</a><a href="/#faq">FAQ</a></nav>
+<nav class="nav" aria-label="Main">
+<div class="nav-drop">
+<a href="/#stays">Stays</a>
+<div class="nav-drop-list">
+<a href="/#stays">All stays</a>
+${homesData.map((h) => `<a href="${h.url}">${esc(h.name)}</a>`).join('')}
+</div>
+</div>
+<div class="nav-drop">
+<a href="/guides/">OKC guides</a>
+<div class="nav-drop-list">
+<a href="/guides/">All guides</a>
+${publishedGuides.map((g) => `<a href="/guides/${g.slug}/">${esc(g.place)}</a>`).join('')}
+</div>
+</div>
+<a href="/#faq">FAQ</a>
+</nav>
 <a class="btn btn-dark" href="/#stays">Book direct</a>
 </div></header>
 <main>
@@ -253,7 +269,8 @@ ${body}
 ${signupBox(path)}
 <div class="foot-links">
 <div><h2>Stays</h2>${homesData.map((h) => `<a href="${h.url}">${esc(h.name)}</a>`).join('')}</div>
-<div><h2>More</h2><a href="/guides/">OKC guides</a>${Object.entries(stayTypes).map(([k, v]) => `<a href="/stays/for/${k}/">${esc(v.label)}</a>`).join('')}<a href="/#faq">FAQ</a></div>
+<div><h2>Guides</h2><a href="/guides/">OKC guides</a>${publishedGuides.map((g) => `<a href="/guides/${g.slug}/">${esc(g.place)}</a>`).join('')}</div>
+<div><h2>More</h2>${Object.entries(stayTypes).map(([k, v]) => `<a href="/stays/for/${k}/">${esc(v.label)}</a>`).join('')}<a href="/#faq">FAQ</a></div>
 </div>
 </div>
 <div class="wrap small">© ${new Date().getFullYear()} ${esc(site.name)} · ${esc(site.city)}, ${esc(site.region)}${site.phone ? ' · ' + esc(site.phone) : ''}${site.email ? ' · ' + `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ''} · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></div>
@@ -299,6 +316,7 @@ function card(h, eager = false) {
 
 const siteFaq = [
   { q: 'Why is it cheaper to book here than on Airbnb?', a: 'When you book direct there is no booking-site fee in the middle, so we pass the savings to you.' },
+  { q: 'Where are your Oklahoma City vacation rentals?', a: 'All six vacation rentals are in Oklahoma City: Sunset at 65th near Lake Hefner and Baptist Hospital, Stratford in northwest Oklahoma City, Cozy Nest near Chisholm Creek, and The Arches near the Western Avenue District.' },
   { q: 'What is the cancellation policy?', a: site.cancellation },
   { q: 'Is checkout secure?', a: 'Yes. Payment runs through Stripe in our booking system. After booking you get a quick ID check and the rental agreement by email.' },
   { q: 'When are check-in and checkout?', a: 'Check-in is after 4 PM and checkout is by 11 AM.' },
@@ -312,8 +330,8 @@ function homePage() {
 <section class="wrap hero">
 <div class="hero-media">${hero ? `<img src="${esc(hero.src)}" alt="${esc(altFor(homesData[0], hero, 0))}" fetchpriority="high">` : ''}</div>
 <div class="hero-text">
-<h1>Stay in Oklahoma City.<br>Book direct and pay less.</h1>
-<p>${homesData.length} homes in northwest OKC, from a 1-bedroom near Baptist Hospital to a 4-bedroom with a hot tub that sleeps ${totalGuests}. Same homes as on Airbnb, lower price here.</p>
+<h1>Vacation rentals in Oklahoma City.<br>Book direct and pay less.</h1>
+<p>${homesData.length} Oklahoma City vacation rentals in northwest OKC, from a 1-bedroom near Baptist Hospital to a 4-bedroom with a hot tub that sleeps ${totalGuests}. Same homes as on Airbnb, lower price here.</p>
 <a class="btn btn-blue btn-lg" href="#stays">See the homes</a>
 </div>
 </section>
@@ -321,7 +339,7 @@ function homePage() {
 <span>Lower price than Airbnb</span><span>Secure checkout</span><span>Full refund 14+ days before check-in</span><span>Local hosts in OKC</span>
 </section>
 <section id="stays" class="wrap block">
-<h2>Our homes in Oklahoma City</h2>
+<h2>Oklahoma City vacation rentals</h2>
 <div class="grid cards">${homesData.map((h, i) => card(h, i < 2)).join('')}</div>
 </section>
 <section class="wrap block">
@@ -338,7 +356,7 @@ function homePage() {
 </section>`;
   return layout({
     title: `${site.name} | Vacation rentals in Oklahoma City, book direct`,
-    description: `Book ${homesData.length} homes in northwest Oklahoma City direct and pay less than Airbnb. Hot tubs, game rooms, sleeps up to ${totalGuests}. Near Lake Hefner, Chisholm Creek and Baptist Hospital.`,
+    description: `Book ${homesData.length} Oklahoma City vacation rentals direct and pay less than Airbnb. Homes with hot tubs and game rooms, sleeping up to ${totalGuests}. Near Lake Hefner, Chisholm Creek and Baptist Hospital.`,
     path: '/', body, image: hero?.src,
     schema: [orgSchema(), faqSchema(siteFaq), { '@context': 'https://schema.org', '@type': 'ItemList',
       itemListElement: homesData.map((h, i) => ({ '@type': 'ListItem', position: i + 1, url: url(h.url), name: h.name })) }],
@@ -412,12 +430,13 @@ ${petNoteHtml(h)}
       numberOfBedrooms: h.bedrooms, numberOfBathroomsTotal: Number(h.bathrooms),
       ...(h.sqft && { floorSize: { '@type': 'QuantitativeValue', value: h.sqft, unitCode: 'FTK' } }),
       amenityFeature: h.namedAmenities.map((n) => ({ '@type': 'LocationFeatureSpecification', name: n, value: true })) },
+    ...(h.rating && !h.rating.sample ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: h.rating.average, reviewCount: h.rating.count, bestRating: 5, worstRating: 1 } } : {}),
   };
   return layout({
     title: h.seoTitle.length + site.name.length + 3 <= 65 ? `${h.seoTitle} | ${site.name}` : h.seoTitle,
-    description: `${h.intro.slice(0, 150).replace(/\s+\S*$/, '')}… Book direct for less than Airbnb.`,
+    description: h.seoDescription || `${h.intro.slice(0, 150).replace(/\s+\S*$/, '')}… Book direct for less than Airbnb.`,
     path: h.url, body, image: h.photos[0]?.src,
-    schema: [rental, crumbs([['Home', '/'], ['Oklahoma City stays', '/#stays'], [h.name, h.url]]), faqSchema(faq)],
+    schema: [orgSchema(), rental, crumbs([['Home', '/'], ['Oklahoma City stays', '/#stays'], [h.name, h.url]]), faqSchema(faq)],
   });
 }
 
@@ -427,11 +446,11 @@ function stayTypePage(key) {
   const path = `/stays/for/${key}/`;
   const body = `<div class="wrap block">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › ${esc(t.label)}</nav>
-<h1 class="ptitle">${esc(t.label)}: Oklahoma City rentals</h1>
+<h1 class="ptitle">${esc(t.label)}: Oklahoma City vacation rentals</h1>
 <p class="lead">${esc(t.blurb)} ${list.length === 1 ? 'This home is' : `These ${list.length} homes are`} the best fit, and booking direct costs less than Airbnb.</p>
 <div class="grid cards">${list.map((h) => card(h)).join('')}</div>
 </div>`;
-  return { path, html: layout({ title: `${t.label} in Oklahoma City | ${site.name}`, description: `${t.blurb} Book direct with ${site.name}.`, path, body,
+  return { path, html: layout({ title: `${t.label} | Oklahoma City vacation rentals`, description: `${t.blurb} Oklahoma City vacation rentals from ${site.name}. Book direct.`, path, body,
     schema: [crumbs([['Home', '/'], [t.label, path]])] }) };
 }
 
@@ -455,7 +474,7 @@ function guidesIndex() {
   const body = `<div class="wrap block"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › OKC guides</nav>
 <h1 class="ptitle">Oklahoma City guides</h1><p class="lead">Where to stay near the places our guests go most, with the closest homes for each.</p>
 <div class="grid tiles">${publishedGuides.map((g) => `<a class="tile" href="/guides/${g.slug}/"><strong>${esc(g.place)}</strong><span class="muted">${esc(g.answer.slice(0, 110))}…</span></a>`).join('')}</div></div>`;
-  return layout({ title: `Oklahoma City guides | ${site.name}`, description: 'Where to stay near Lake Hefner, Chisholm Creek and more in Oklahoma City.', path: '/guides/', body });
+  return layout({ title: `Oklahoma City guides | ${site.name}`, description: 'Where to stay near Lake Hefner, Chisholm Creek and more — Oklahoma City vacation rentals from 12 Point Getaways.', path: '/guides/', body });
 }
 
 // /privacy and /terms, from content/legal/*.md (Harvey's text). See docs/legal-pages.md.

@@ -21,7 +21,13 @@ h2{font-size:26px;margin:0 0 16px}h3{font-size:17px;margin:20px 0 6px}
 .top-in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;padding-bottom:14px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:18px}
 .logo{height:48px;width:auto;max-width:240px;object-fit:contain;object-position:left center}
-.nav{display:flex;gap:28px;font-weight:500;font-size:15px}.nav a{color:var(--ink);text-decoration:none}
+.nav{display:flex;align-items:center;gap:28px;font-weight:500;font-size:15px}.nav a{color:var(--ink);text-decoration:none}
+.nav-drop{position:relative}
+.nav-drop > a{display:inline-flex;align-items:center;min-height:44px}
+.nav-drop-list{display:none;position:absolute;top:100%;left:0;min-width:260px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.08);z-index:12}
+.nav-drop-list a{display:block;padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500}
+.nav-drop-list a:hover,.nav-drop-list a:focus{background:#F6F6F6;color:var(--ink)}
+.nav-drop:hover .nav-drop-list,.nav-drop:focus-within .nav-drop-list{display:block}
 /* home */
 .hero{padding-top:28px}
 .hero-media{border-radius:28px;overflow:hidden;background:var(--ph);aspect-ratio:21/9}
