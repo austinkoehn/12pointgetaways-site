@@ -331,7 +331,7 @@ function homePage() {
 <div class="hero-media">${hero ? `<img src="${esc(hero.src)}" alt="${esc(altFor(homesData[0], hero, 0))}" fetchpriority="high">` : ''}</div>
 <div class="hero-text">
 <h1>Vacation rentals in Oklahoma City.<br>Book direct and pay less.</h1>
-<p>${homesData.length} Oklahoma City vacation rentals in northwest OKC, from a 1-bedroom near Baptist Hospital to a 4-bedroom with a hot tub that sleeps ${totalGuests}. Same homes as on Airbnb, lower price here.</p>
+<p>${homesData.length} Oklahoma City vacation rentals across northwest OKC and near the Western Avenue District, from a 1-bedroom near Baptist Hospital to a 4-bedroom with a hot tub that sleeps ${totalGuests}. Same homes as on Airbnb, lower price here.</p>
 <a class="btn btn-blue btn-lg" href="#stays">See the homes</a>
 </div>
 </section>
